@@ -92,16 +92,44 @@ function App() {
             z: originalPosition.z,
           };
         } else {
-          // 圆形分布拆分计算 - 与参考代码保持一致
+          // 增强的拆分算法 - 更明显的个性化移动距离
           const length = meshList.length;
           const angleStep = (2 * Math.PI) / length;
           const angle = i * angleStep;
-          
-          // 拆解位置移动的计算公式（添加缩放因子适应0-500范围）
-          const radius = decompose * 0.02; // 缩放因子，将0-500映射到合理的拆分距离
-          const x = radius * Math.cos(angle);
-          const y = radius * Math.sin(angle);
-          const z = 0; // Z轴设置为0
+
+          // 计算mesh原始位置到中心的距离（考虑X轴和Z轴，Y轴保持不变）
+          const originalDistance = Math.sqrt(
+            originalPosition.x * originalPosition.x +
+              originalPosition.z * originalPosition.z
+          );
+
+          // 增强的移动距离计算，X和Z轴变化更大，Y轴保持不变
+          const baseRadius = decompose * 0.08; // 大幅增加基础缩放因子，提升拆分效果
+
+          // 根据mesh索引和原始距离创建更大的差异化
+          const indexFactor = 1 + (i % 4) * 0.8; // 增加索引差异到0.8倍
+          const distanceFactor = Math.max(
+            0.2,
+            Math.min(4.0, originalDistance * 3 + 1.0)
+          ); // 进一步扩大距离因子范围
+          const personalizedRadius = baseRadius * indexFactor * distanceFactor;
+
+          // 计算拆分方向：X轴和Z轴方向，Y轴保持不变
+          let directionX, directionZ;
+          if (originalDistance > 0.05) {
+            // 使用原始位置的X和Z轴方向
+            directionX = originalPosition.x / originalDistance;
+            directionZ = originalPosition.z / originalDistance;
+          } else {
+            // 原始位置太接近中心，使用索引决定方向
+            const angle = (i / meshList.length) * Math.PI * 2;
+            directionX = Math.cos(angle);
+            directionZ = Math.sin(angle);
+          }
+
+          const x = originalPosition.x + personalizedRadius * directionX;
+          const y = originalPosition.y; // Y轴保持原始位置不变，避免上下移动
+          const z = originalPosition.z + personalizedRadius * directionZ; // Z轴可以移动
 
           targetPosition = { x, y, z };
         }
@@ -361,7 +389,6 @@ function App() {
         <div className="status-info">
           <p>状态: {isDecomposed ? "已拆分" : "完整模型"}</p>
           <p>Mesh 数量: {meshListRef.current.length}</p>
-          <p>模型加载: {modelRef.current ? "✅ 已加载" : "❌ 未加载"}</p>
           <p>当前拆分值: {decomposeValue}</p>
         </div>
       </div>
